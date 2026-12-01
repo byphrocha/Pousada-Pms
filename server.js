@@ -1058,13 +1058,21 @@ async function runSync({ fetcher = fetchUrl } = {}) {
         // quarto entra — nada de Casa Fechada pela metade.
         const label = targetRooms.length > 1 ? roomId : null;
         let seen; // primeira vista dos eventos recusados (carrega só se precisar)
+        let othersSkipped = 0; // linhas canceladas de outro calendário com o mesmo UID
         for (const ev of evts) {
           const missing = [], revive = [];
           for (const targetRoom of targetRooms) {
             const roomUid = icalReconcile.rowKey(source, targetRoom, ev.uid);
-            const { data: exists } = await supabase.from("reservations").select("id, status, check_out").eq("external_uid", roomUid).maybeSingle();
+            const { data: exists } = await supabase.from("reservations").select("id, status, check_out, notes").eq("external_uid", roomUid).maybeSingle();
             if (exists) {
-              if (exists.status === "cancelled" && String(exists.check_out) >= today) revive.push(exists.id);
+              // O Airbnb repete o mesmo UID no calendário da Casa Fechada e no do
+              // quarto: a linha é de quem a importou. Outro calendário não reativa
+              // (antes a CF cancelava, o quarto reativava, a cada 15 min).
+              const own = icalReconcile.feedKindOfRow(exists.notes) === icalReconcile.feedKind(roomId);
+              if (exists.status === "cancelled" && String(exists.check_out) >= today) {
+                if (own) revive.push(exists.id);
+                else othersSkipped++;
+              }
               continue;
             }
             const importGroup = groupsOn ? groups.groupIdForImport(source, roomId, ev.uid) : null;
@@ -1141,6 +1149,8 @@ async function runSync({ fetcher = fetchUrl } = {}) {
           for (const m of missing) log.push(`   ✓ Novo: Qto ${m.room_id} — ${ev.summary || "Reserva"} (${ev.checkIn} → ${ev.checkOut})`);
           added += missing.length;
         }
+
+        if (othersSkipped) console.log(`[runSync] ${source}/${roomId}: ${othersSkipped} linha(s) de outro calendário com o mesmo UID, não reativadas`);
 
         // ── RECONCILIAÇÃO: datas alteradas e reservas que sumiram do feed ───
         if (mode !== "off") {
