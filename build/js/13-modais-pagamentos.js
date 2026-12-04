@@ -68,16 +68,78 @@ function markCleanFromModal(roomId) {
 function openNewModal(roomId) {
   document.getElementById("modal-title").innerHTML =
     `Nova Reserva <button onclick="closeModal()">×</button>`;
-  document.getElementById("modal-body").innerHTML = reservationForm({
+  document.getElementById("modal-body").innerHTML = newKindTabs("reserva", roomId) + reservationForm({
     roomId: roomId||ROOMS[0].id, guestName:"", checkIn:todayStr(), checkOut:"",
     source:"direto", adults:2, children:0, phone:"", notes:""
   }, false);
   document.getElementById("modal").style.display="flex";
 }
 
+// Abas no topo de "+ Nova Reserva": reserva de hóspede ou manutenção.
+function newKindTabs(active, roomId) {
+  const arg = roomId ? `'${esc(roomId)}'` : "";
+  const tab = (k, label, fn) => `<button type="button" class="btn${active === k ? " btn-green" : ""}" style="flex:1"
+    ${active === k ? "disabled" : `onclick="${fn}(${arg})"`}>${label}</button>`;
+  return `<div class="new-kind" style="display:flex;gap:8px;margin-bottom:16px">
+    ${tab("reserva", "🛏 Reserva", "openNewModal")}${tab("manutencao", "🔧 Manutenção", "openMaintenanceModal")}</div>`;
+}
+
+// ─── Manutenção (04/12/2026) ──────────────────────────────────────────────────
+// Fecha o quarto (ou a suíte, ou a casa toda) nas datas escolhidas. Grava como
+// reserva de canal "manutencao": ocupa o quarto na PMS e vai no calendário que o
+// Airbnb e o Booking leem, então a data fecha nas plataformas na próxima leitura.
+// Não tem hóspede, valor nem pagamento. Usa o mesmo submitForm (campos f-*).
+function openMaintenanceModal(roomId, r) {
+  const isEdit = !!r;
+  document.getElementById("modal-title").innerHTML =
+    `${isEdit ? "🔧 Manutenção" : "Nova Reserva"} <button onclick="closeModal()">×</button>`;
+  document.getElementById("modal-body").innerHTML = (isEdit ? "" : newKindTabs("manutencao", roomId)) +
+    maintenanceForm(r || { roomId: roomId || ROOMS[0].id, checkIn: todayStr(), checkOut: "", notes: "" }, isEdit);
+  document.getElementById("modal").style.display = "flex";
+}
+
+function maintenanceForm(r, isEdit) {
+  const grp = isEdit && groupLabelOf(r) ? (isCasaFechadaRes(r) ? "🏡 Pousada toda (9 quartos)" : "🔗 Suíte 11+12 (2 quartos)") : null;
+  const roomField = grp
+    ? `<input type="hidden" id="f-roomId" value="${esc(r.roomId)}"><div style="padding:8px 0;font-size:13px">${esc(grp)}</div>`
+    : `<select id="f-roomId">${[
+        `<option value="CF" ${r.roomId === "CF" ? "selected" : ""}>🏡 Pousada toda (9 quartos)</option>`,
+        `<option disabled>──────────────</option>`,
+        ...SUITES.map(s => `<option value="${s.id}" ${s.id === r.roomId ? "selected" : ""}>${s.id} – ${s.label}</option>`),
+        ...ROOMS.map(rm => `<option value="${rm.id}" ${rm.id === r.roomId ? "selected" : ""}>${rm.id} – ${rm.type}</option>`),
+      ].join("")}</select>`;
+  const n = r.checkIn && r.checkOut ? nights(r.checkIn, r.checkOut) : 0;
+  return `
+  <div style="background:#2b1e0a;border:1px solid #d9770644;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:#f59e0b">
+    🔧 Fecha as datas na PMS, no Airbnb e no Booking. Não conta como hóspede nem entra no financeiro.
+    As plataformas fecham quando lerem o calendário da PMS (Airbnb em minutos a poucas horas; Booking em algumas horas).
+  </div>
+  <input type="hidden" id="f-source" value="${MAINT_SOURCE}">
+  <input type="hidden" id="f-guestName" value="Manutenção">
+  <input type="hidden" id="f-adults" value="1"><input type="hidden" id="f-children" value="0">
+  <div class="field"><label>Quarto</label>${roomField}</div>
+  <div class="row2">
+    <div class="field"><label>Fecha a partir de</label>
+      <input type="date" id="f-checkIn" value="${esc(r.checkIn || "")}"></div>
+    <div class="field"><label>Reabre em</label>
+      <input type="date" id="f-checkOut" value="${esc(r.checkOut || "")}"></div>
+  </div>
+  <div style="font-size:11px;color:var(--mu);margin:-6px 0 12px">"Reabre em" é o primeiro dia livre de novo (como a data de saída de uma reserva).</div>
+  <div class="field"><label>Motivo</label>
+    <textarea id="f-notes" placeholder="Ex.: pintura, conserto do ar-condicionado">${esc(r.notes || "")}</textarea></div>
+  ${n > 0 ? `<div style="font-size:12px;color:var(--dm);margin-bottom:16px">📅 ${fmtRange(r.checkIn, r.checkOut)} · <b style="color:var(--tx)">${n} noite${n !== 1 ? "s" : ""} fechada${n !== 1 ? "s" : ""}</b></div>` : ""}
+  <div style="display:flex;gap:10px;justify-content:flex-end">
+    ${isEdit ? `<button class="btn btn-red" onclick="cancelReservation('${esc(r.id)}')">Reabrir datas</button>` : ""}
+    <button class="btn btn-green" onclick="submitForm(${isEdit ? `'${esc(r.id)}'` : "null"})">
+      ${isEdit ? "Salvar Alterações" : "Fechar datas"}
+    </button>
+  </div>`;
+}
+
 function openEditModal(id) {
   const r = reservations.find(x=>x.id===id);
   if (!r) return;
+  if (isMaintRes(r)) { openMaintenanceModal(r.roomId, r); return; }
   document.getElementById("modal-title").innerHTML =
     `Editar Reserva <button onclick="closeModal()">×</button>`;
   // Sinal/parcelas só na Casa Fechada direta. Nas demais reservas diretas o
@@ -458,8 +520,10 @@ async function submitForm(id) {
   // salvar uma correção reativava reserva cancelada ou confirmava pendente.
   // Status muda só pelos botões próprios (ex.: "Cancelar Reserva").
   if (id && reservations.some(r => r.id === id)) delete form.status;
+  if (form.source === MAINT_SOURCE) { delete form.amount; delete form.payment; delete form.phone; }
   if (!form.guestName||!form.checkIn||!form.checkOut||form.checkOut<=form.checkIn) {
-    alert("Preencha nome, check-in e check-out corretamente."); return;
+    alert(form.source === MAINT_SOURCE ? "Preencha as datas: \"Reabre em\" precisa ser depois de \"Fecha a partir de\"."
+                                       : "Preencha nome, check-in e check-out corretamente."); return;
   }
   const isComposite = form.roomId === "CF" || form.roomId === "11+12";
   if (!confirmCapacity(form.roomId, form.adults, form.children, id ? reservations.find(x => x.id === id) : null)) return;

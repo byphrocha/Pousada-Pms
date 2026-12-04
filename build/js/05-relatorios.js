@@ -63,7 +63,7 @@ function renderRelatorios() {
       (o.conflicts ? `<div style="font-size:11px;color:var(--dm);margin-top:8px">⚠️ ${o.conflicts} noite(s) com duas reservas no mesmo quarto (contadas uma vez). Veja os Alertas.</div>` : ""))}
     ${card("Noites ocupadas por canal", chRows +
       `<div style="font-size:11px;color:var(--mu);margin-top:8px">No Booking toda linha importada se chama "CLOSED", inclusive datas fechadas manualmente: elas contam como ocupação.` +
-      (o.blockedOnly ? ` Bloqueios do Airbnb sem hóspede (não contados): ${o.blockedOnly} noite(s).` : "") + `</div>`)}
+      (o.blockedOnly ? ` Bloqueios do Airbnb e manutenção, sem hóspede (não contados): ${o.blockedOnly} noite(s).` : "") + `</div>`)}
     ${card("Caixa do mês", `<table style="width:100%;font-size:12px;border-collapse:collapse">
       ${line("Recebido de reservas diretas", fmtMoney(c.received))}
       ${line("(−) Estornos devolvidos", fmtMoney(c.refunded))}
