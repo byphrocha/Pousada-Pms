@@ -229,3 +229,24 @@ test("tela: após trocar a senha guarda o token novo (este aparelho continua log
   await fe.run("doChangePassword()");
   assert.equal(fe.run("authToken"), "tok-novo");
 });
+
+test("senha nova precisa de 10 caracteres (9 recusa, 10 aceita)", async () => {
+  // Usa o admin: o funcionário ficou bloqueado pelo teste de limite de tentativas acima.
+  const withAdminPass = () => seed({ users: TEST_USERS.map(u => (u.id === "u1" ? { ...u, password_hash: HASH } : { ...u })) });
+  const adminTok = () => tokenFor({ ...TEST_USERS[0], password_hash: HASH });
+  withAdminPass();
+  const r9 = await call("POST", "/change-password", adminTok(), { currentPassword: "senha-atual-1", newPassword: "123456789" });
+  assert.equal(r9.status, 400);
+  assert.match(r9.body.error, /10 caracteres/);
+  withAdminPass();
+  const r10 = await call("POST", "/change-password", adminTok(), { currentPassword: "senha-atual-1", newPassword: "1234567890" });
+  assert.equal(r10.status, 200);
+});
+
+test("tela: troca de senha recusa menos de 10 caracteres antes de chamar o servidor", async () => {
+  const { loadFrontend } = require("./helpers/frontend-harness");
+  const fe = loadFrontend({ fields: { "cp-cur": "senha-atual-1", "cp-new": "123456789", "cp-new2": "123456789" } });
+  await fe.run("doChangePassword()");
+  assert.ok(fe.alerts.some(a => /10 caracteres/.test(a)));
+  assert.ok(!fe.calls.some(c => c.path === "/change-password"));
+});

@@ -241,12 +241,15 @@ app.post("/login", async (req, res) => {
 // e devolve um token novo para este aparelho continuar logado.
 // Erros de senha atual contam no mesmo limite do login: sem isso, um token
 // roubado permitia testar senhas aqui sem limite.
+const MIN_PASSWORD = 10;
 app.post("/change-password", authMiddleware, async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
   if (typeof currentPassword !== "string" || typeof newPassword !== "string" || !currentPassword || !newPassword)
     return res.status(400).json({ error: "Campos obrigatórios" });
-  if (newPassword.length < 6)
-    return res.status(400).json({ error: "Nova senha deve ter ao menos 6 caracteres" });
+  // 10 caracteres (revisão de segurança de 03/12/2026; antes 6). Vale só para
+  // senha nova: quem já tem senha mais curta continua entrando normalmente.
+  if (newPassword.length < MIN_PASSWORD)
+    return res.status(400).json({ error: `Nova senha deve ter ao menos ${MIN_PASSWORD} caracteres` });
   // bcrypt ignora o que passa de 72 bytes: senha maior daria falsa sensação de segurança.
   if (Buffer.byteLength(newPassword, "utf8") > 72 || currentPassword.length > 200)
     return res.status(400).json({ error: "Nova senha deve ter no máximo 72 caracteres" });
