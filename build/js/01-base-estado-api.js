@@ -229,7 +229,7 @@ function showUserMenu() {
     `👤 Minha conta <button onclick="closeModal()">×</button>`;
   document.getElementById("modal-body").innerHTML = `
     <div style="margin-bottom:20px">
-      <div style="font-size:15px;font-weight:700">${authUsername}</div>
+      <div style="font-size:15px;font-weight:700">${esc(authUsername)}</div>
       <div style="font-size:12px;color:var(--mu);margin-top:4px">
         ${isAdmin ? "👑 Administrador" : "👥 Funcionário"}
       </div>

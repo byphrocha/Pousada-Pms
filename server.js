@@ -90,10 +90,33 @@ setInterval(() => {
 }, 30 * 60 * 1000).unref();
 
 // ── Security headers ──────────────────────────────────────────────────────────
+// CSP: a tela só carrega scripts e estilos da própria PMS (mais as fontes do
+// Google) e só conversa com a própria PMS (connect-src 'self'): um texto
+// malicioso que chegasse à tela não consegue mandar a sessão para fora por
+// fetch, imagem ou formulário. 'unsafe-inline' continua em script-src porque a
+// tela usa onclick="..." nos botões; tirar isso exige reescrever os handlers.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Content-Security-Policy", CSP);
+  // HTTPS sempre (o navegador ignora este cabeçalho em http, então não afeta testes locais).
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   next();
 });
 
