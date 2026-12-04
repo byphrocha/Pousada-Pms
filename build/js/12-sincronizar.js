@@ -136,16 +136,13 @@ function renderCalendarios() {
 
 function renderSync() {
   let html = `
-  <!-- ── Seção: URLs de exportação do calendário ── -->
-  <div style="background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-bottom:24px">
-    <div style="font-size:12px;color:#22c55e;font-weight:700;margin-bottom:12px">
-      📤 Exportar o calendário do PMS para Booking e Airbnb
+  <!-- Os links que as plataformas importam (PMS → Booking/Airbnb) ficam só na
+       tela Links iCal; esta tela cuida do que a PMS lê (Booking/Airbnb → PMS). -->
+  <div class="card-panel" style="margin-bottom:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px;font-size:12px;color:var(--dm);line-height:1.6">
+      📤 Os links para colar no Booking e no Airbnb ficam na tela <b style="color:var(--tx)">Links iCal</b>.
     </div>
-    <div style="font-size:12px;color:var(--dm);margin-bottom:14px;line-height:1.6">
-      Cole estas URLs no Booking e Airbnb para que eles bloqueiem automaticamente
-      as datas já reservadas no PMS (reservas diretas, etc).
-    </div>
-    <div id="cal-urls-section">${renderCalUrls()}</div>
+    <button class="btn" onclick="showView('calendarios')">Abrir Links iCal</button>
   </div>
 
   <div class="sync-info">

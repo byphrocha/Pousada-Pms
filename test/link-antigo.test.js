@@ -80,3 +80,15 @@ test("tela Links iCal: não mostra mais o link antigo; mostra os links por plata
   assert.match(html, /Ignorar exportar/);
   assert.match(html, /id="cal-urls-section"/);
 });
+
+test("Sincronizar não repete os links de Links iCal: só um atalho para lá", () => {
+  const fe = loadFrontend({});
+  fe.run(`calUrlsState = "ok";
+    calUrls = { "20": "https://pms.exemplo/calendar/CHAVE/20.ics" };
+    calChannels = { booking: { "20": "https://pms.exemplo/calendar/CHAVE/booking/20.ics" }, airbnb: {} };`);
+  const sync = fe.run(`renderSync()`);
+  assert.doesNotMatch(sync, /Para colar no Booking|\/calendar\/CHAVE\//, "links de exportação ficam só em Links iCal");
+  assert.doesNotMatch(sync, /id="cal-urls-section"/);
+  assert.match(sync, /showView\('calendarios'\)/);
+  assert.match(fe.run(`renderCalendarios()`), /\/calendar\/CHAVE\/booking\/20\.ics/);
+});
