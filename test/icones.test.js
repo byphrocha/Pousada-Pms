@@ -40,3 +40,21 @@ test("fonte SVG dos ícones está no repositório", () => {
     assert.match(svg, /viewBox="0 0 1024 1024"/);
   }
 });
+
+test("favicon: index.html aponta para o ícone da pousada (SVG e PNG 32) e os arquivos existem", () => {
+  const html = fs.readFileSync(path.join(BUILD, "index.html"), "utf8");
+  const svg = html.match(/<link rel="icon" href="([^"]+\.svg)" type="image\/svg\+xml">/);
+  const png = html.match(/<link rel="icon" href="([^"]+\.png)" sizes="32x32" type="image\/png">/);
+  assert.ok(svg && png, "links de favicon no <head>");
+  assert.equal(pngSize(path.join(BUILD, png[1].replace(/^\//, ""))), "32x32");
+  const fav = fs.readFileSync(path.join(BUILD, svg[1].replace(/^\//, "")), "utf8");
+  assert.equal(fav, fs.readFileSync(path.join(__dirname, "..", "assets", "icone.svg"), "utf8"), "mesmo desenho do ícone do app");
+});
+
+test("favicon.ico na raiz é um ICO com 16, 32 e 48 px", () => {
+  const buf = fs.readFileSync(path.join(BUILD, "favicon.ico"));
+  assert.equal(buf.readUInt16LE(0), 0); assert.equal(buf.readUInt16LE(2), 1, "tipo ICO");
+  const n = buf.readUInt16LE(4);
+  const sizes = Array.from({ length: n }, (_, i) => buf[6 + i * 16] || 256).sort((a, b) => a - b);
+  assert.deepEqual(sizes, [16, 32, 48]);
+});
