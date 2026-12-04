@@ -1379,13 +1379,27 @@ app.post("/push/test", authMiddleware, adminOnly, async (req, res) => {
 });
 // Chamado pelo service worker, sem login: o endpoint do aparelho (secreto, só o
 // aparelho e a PMS conhecem) é a credencial. Devolve e esvazia a caixa.
+// Limite só para QUEM ERRA: 20 endereços inválidos/desconhecidos por IP a cada
+// 15 min. O aparelho legítimo (que acerta) nunca é limitado.
+const inboxMisses = new Map();
+const INBOX_MISS_MAX = 20, INBOX_MISS_WINDOW = 15 * 60 * 1000;
+function inboxMissList(ip) {
+  const now = Date.now();
+  const list = (inboxMisses.get(ip) || []).filter(t => now - t < INBOX_MISS_WINDOW);
+  if (list.length) inboxMisses.set(ip, list); else inboxMisses.delete(ip);
+  return list;
+}
+setInterval(() => { for (const ip of [...inboxMisses.keys()]) inboxMissList(ip); }, 30 * 60 * 1000).unref();
 app.post("/push/inbox", async (req, res) => {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  if (inboxMissList(ip).length >= INBOX_MISS_MAX) return res.status(429).json({ messages: [] });
+  const miss = () => { inboxMisses.set(ip, [...inboxMissList(ip), Date.now()]); return res.status(404).json({ messages: [] }); };
   const endpoint = req.body && req.body.endpoint;
-  if (!webpush.endpointAllowed(endpoint)) return res.status(404).json({ messages: [] });
+  if (!webpush.endpointAllowed(endpoint)) return miss();
   let subs;
   try { subs = await loadPushSubs(); } catch { return res.status(503).json({ messages: [] }); }
   const sub = subs.find(s => s.endpoint === endpoint);
-  if (!sub) return res.status(404).json({ messages: [] });
+  if (!sub) return miss();
   const key = pushInboxKey(sub.id);
   const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle();
   const messages = Array.isArray(data && data.value) ? data.value : [];
@@ -2329,6 +2343,7 @@ module.exports = {
   app, runSync, _setPushFetchForTests,
   _flushFeedAccessForTests: () => flushFeedAccess(true),
   _resetFeedAccessForTests: () => { feedPending = {}; feedFlushAt = 0; },
+  _resetInboxMissesForTests: () => inboxMisses.clear(),
   _setSupabaseForTests: (client) => { supabase = client; sessionCache.clear(); tableCache = new Map(); },
   _resetIcalStateForTests: () => icalMissingCounts.clear(),
   _resetSessionCacheForTests: () => sessionCache.clear(),
