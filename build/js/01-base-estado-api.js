@@ -521,6 +521,10 @@ async function saveReservationGroup(rows) {
 // Ocupa o quarto? Cancelada e "pending" não (decisão de 23/11/2026; mesma
 // regra do servidor e do banco).
 const occupies = r => r.status !== "cancelled" && r.status !== "pending";
+// Manutenção (04/12/2026): fecha o quarto aqui e nos canais, mas não tem hóspede.
+const MAINT_SOURCE = "manutencao";
+const isMaintRes = r => !!r && r.source === MAINT_SOURCE;
+const occupiesGuest = r => occupies(r) && !isMaintRes(r);
 
 // Capacidade (decisão de 23/11/2026: só AVISAR, nunca barrar — cama extra,
 // criança de colo etc.). CF = soma dos 9 quartos; 11+12 = soma dos dois.
@@ -567,7 +571,8 @@ async function cancelReservation(id) {
   const r = reservations.find(x => x.id === id);
   // Com a coluna de grupo, o servidor cancela o grupo inteiro de uma vez.
   const grp = r && r.groupId ? groupLabelOf(r) : null;
-  const msg = grp ? `Cancelar a ${grp} inteira? Todos os quartos do grupo serão cancelados juntos. Esta ação não pode ser desfeita.`
+  const msg = isMaintRes(r) ? "Reabrir estas datas? A manutenção sai da PMS e as plataformas reabrem na próxima leitura do calendário."
+            : grp ? `Cancelar a ${grp} inteira? Todos os quartos do grupo serão cancelados juntos. Esta ação não pode ser desfeita.`
                   : "Cancelar esta reserva? Esta ação não pode ser desfeita.";
   if (!confirm(msg)) return;
   const res = await api("PUT",`/reservations/${id}`, {status:"cancelled"});

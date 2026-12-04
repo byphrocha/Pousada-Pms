@@ -180,7 +180,7 @@ function renderCalendario() {
   const legendItem = (color, txt, dashed) => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px">
     <span style="width:14px;height:10px;border-radius:2px;background:${color}33;border:1px ${dashed ? "dashed" : "solid"} ${color};border-left-width:4px"></span>${txt}</span>`;
   const legend = `<div style="font-size:11px;color:var(--dm);margin-top:10px;line-height:2">
-    ${legendItem(SRC_COLOR.direto, "Direto")}${legendItem(SRC_COLOR.booking, "Booking")}${legendItem(SRC_COLOR.airbnb, "Airbnb")}
+    ${legendItem(SRC_COLOR.direto, "Direto")}${legendItem(SRC_COLOR.booking, "Booking")}${legendItem(SRC_COLOR.airbnb, "Airbnb")}${legendItem(SRC_COLOR.manutencao, "Manutenção")}
     ${legendItem("#64748b", "Bloqueio")}${legendItem("#94a3b8", "Pendente (não bloqueia)", true)}<span style="margin-right:12px">⚠️ + fundo vermelho = conflito</span>
     <br>🏡 Casa Fechada = uma barra nos 9 quartos · 🔗 11+12 = uma barra nos 2 quartos · cada coluna é uma noite; saída no dia seguinte à última coluna ocupada.</div>`;
 

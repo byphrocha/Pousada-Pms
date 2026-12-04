@@ -16,7 +16,8 @@ function oneStayPerGroup(list) {
   }
   return out;
 }
-const cfToday = pred => reservations.find(r => occupies(r) && isCasaFechadaRes(r) && pred(r, todayStr())) || null;
+// Manutenção da casa toda não é Casa Fechada: cada quarto aparece em "Manutenção".
+const cfToday = pred => reservations.find(r => occupiesGuest(r) && isCasaFechadaRes(r) && pred(r, todayStr())) || null;
 // Casa Fechada em andamento: os quartos aparecem ocupados. Exceção no DIA DA CHEGADA:
 // quarto que teve saída hoje e ainda não foi limpo aparece como "Limpeza" (com o botão
 // "✓ Limpo"), porque a CF só pode entrar depois da limpeza.
@@ -34,11 +35,12 @@ function getCasaFechadaCheckout() { return cfToday((r, t) => r.checkOut === t); 
 // Nome para exibir. O iCal do Airbnb/Booking não traz o nome do hóspede: chega
 // "Reserved", "CLOSED - Not available" etc. Mostra o canal em vez do texto do feed.
 // Só exibição: o dado no banco não muda.
-const SRC_LABEL = { direto: "Direto", booking: "Booking", airbnb: "Airbnb" };
+const SRC_LABEL = { direto: "Direto", booking: "Booking", airbnb: "Airbnb", manutencao: "Manutenção" };
 function guestDisplay(r) {
   const n = String((r && r.guestName) || "").trim();
   const src = SRC_LABEL[r && r.source] || "";
   if (r && r.source === "airbnb" && CAL_BLOCK_RE.test(n)) return { text: "Bloqueio Airbnb", generic: true };
+  if (isMaintRes(r)) return { text: "🔧 " + (n || "Manutenção"), generic: true };
   if (!n || GENERIC_NAMES.test(n)) return { text: src ? `${src} · sem nome` : "Sem nome", generic: true };
   return { text: n, generic: false };
 }
@@ -46,8 +48,8 @@ function guestDisplay(r) {
 function roomCardHtml(room, st, res, cf) {
   const s = STATUS[st] || STATUS.free;
   const g = res ? guestDisplay(res) : null;
-  const src = res && SRC_LABEL[res.source] ? ` · ${SRC_LABEL[res.source]}` : "";
-  const out = res && res.checkOut ? `<div class="rc-out">sai ${esc(fmtDate(res.checkOut).slice(0, 5))}${esc(src)}</div>` : "";
+  const src = res && SRC_LABEL[res.source] && !isMaintRes(res) ? ` · ${SRC_LABEL[res.source]}` : "";
+  const out = res && res.checkOut ? `<div class="rc-out">${isMaintRes(res) ? "reabre" : "sai"} ${esc(fmtDate(res.checkOut).slice(0, 5))}${esc(src)}</div>` : "";
   return `<div class="room-card st-${esc(st)}" style="--sc:${s.color}" onclick="handleRoomClick('${esc(room.id)}')"
     title="Quarto ${esc(room.id)} — ${esc(s.label)}${g ? " — " + esc(g.text) : ""}">
     <div class="rc-top"><span class="room-num">${esc(room.id)}</span><span class="rc-chip">${s.icon} ${esc(s.label)}</span></div>
@@ -71,13 +73,15 @@ function renderMap() {
   const cfLimpeza = cfAtiva ? ROOMS.filter(r => cfRoomStatus(cfAtiva, r.id) === "cleaning") : [];
   const occupied = cfAtiva
     ? ROOMS.filter(r => !cfLimpeza.includes(r)).map(r => ({roomId: r.id}))  // virtual: todos ocupados, menos os que aguardam limpeza
-    : [...new Set(reservations.filter(r=>occupies(r)&&r.checkIn<=t&&r.checkOut>t).map(r=>r.roomId))].map(roomId=>({roomId}));
+    : [...new Set(reservations.filter(r=>occupiesGuest(r)&&r.checkIn<=t&&r.checkOut>t).map(r=>r.roomId))].map(roomId=>({roomId}));
 
   // Chegadas e saídas: uma por estadia (CF e 11+12 contam uma vez). Pendente fica à parte.
-  const checkins  = oneStayPerGroup(reservations.filter(r=>occupies(r)&&r.checkIn===t));
-  const checkouts = oneStayPerGroup(reservations.filter(r=>occupies(r)&&r.checkOut===t));
+  const checkins  = oneStayPerGroup(reservations.filter(r=>occupiesGuest(r)&&r.checkIn===t));
+  const checkouts = oneStayPerGroup(reservations.filter(r=>occupiesGuest(r)&&r.checkOut===t));
   const toConfirm = oneStayPerGroup(reservations.filter(r=>r.status==="pending"&&r.checkIn===t));
   const cleaning  = cfAtiva ? cfLimpeza : ROOMS.filter(r=>getRoomStatus(r.id)==="cleaning");
+  // Em manutenção (e sem hóspede no quarto): não está disponível nem ocupado.
+  const inMaint   = cfAtiva ? [] : ROOMS.filter(r=>getRoomStatus(r.id)==="maintenance" && !occupied.some(o=>o.roomId===r.id));
 
   // KPIs
   let html = `<div class="kpi-grid">`;
@@ -86,7 +90,7 @@ function renderMap() {
     [checkins.length,  "#3b82f6","Check-ins"],
     [checkouts.length, "#f59e0b","Check-outs"],
     [cleaning.length, "#a855f7","Em Limpeza"],
-    [cfAtiva ? 0 : ROOMS.length - occupied.length - cleaning.length, "#22c55e","Disponíveis"],
+    [cfAtiva ? 0 : ROOMS.length - occupied.length - cleaning.length - inMaint.length, "#22c55e","Disponíveis"],
   ].forEach(([v,c,l])=>{
     html+=`<div class="kpi" style="--kc:${c}"><div class="val">${v}</div><div class="lbl"><span class="legend-dot" style="background:${c}"></span>${l}</div></div>`;
   });

@@ -651,13 +651,13 @@ app.post("/reservations", authMiddleware, async (req, res) => {
 
 // Normaliza o corpo de uma reserva nova para a linha do banco (POST simples e grupo).
 function buildReservationRow(b) {
-  return {
+  const row = {
     id:           b.id || genId(),
     room_id:      String(b.roomId).slice(0, 10),
     guest_name:   String(b.guestName).slice(0, 200),
     check_in:     b.checkIn,
     check_out:    b.checkOut,
-    source:       ["direto","booking","airbnb"].includes(b.source) ? b.source : "direto",
+    source:       reservationInput.SOURCES.includes(b.source) ? b.source : "direto",
     adults:       b.adults === undefined || b.adults === "" || b.adults === null ? 2 : Math.max(1, Math.min(40, parseInt(b.adults))),
     children:     Math.max(0, Math.min(20, parseInt(b.children)|| 0)),
     phone:        String(b.phone  || "").slice(0, 30),
@@ -668,6 +668,13 @@ function buildReservationRow(b) {
     amount:       Math.max(0, parseFloat(b.amount) || 0),
     payment:      ["pix","dinheiro","cartao","transferencia"].includes(b.payment) ? b.payment : "pix",
   };
+  return reservationInput.isMaintenance(row) ? asMaintenance(row) : row;
+}
+
+// Manutenção não tem hóspede nem valor: zera o que poderia entrar no financeiro
+// ou na contagem de hóspedes, venha o que vier do formulário.
+function asMaintenance(row) {
+  return Object.assign(row, { amount: 0, payment: "pix", phone: "", adults: 1, children: 0 });
 }
 
 // Reserva composta (CF ou 11+12) gravada de uma vez — regra 5: tudo ou nada.
@@ -857,7 +864,7 @@ app.put("/reservations/:id", authMiddleware, async (req, res) => {
   if (b.guestName !== undefined) row.guest_name = String(b.guestName).slice(0, 200);
   if (b.checkIn   !== undefined) row.check_in   = b.checkIn;
   if (b.checkOut  !== undefined) row.check_out  = b.checkOut;
-  if (b.source    !== undefined) row.source     = ["direto","booking","airbnb"].includes(b.source) ? b.source : "direto";
+  if (b.source    !== undefined) row.source     = reservationInput.SOURCES.includes(b.source) ? b.source : "direto";
   if (b.adults    !== undefined) row.adults     = b.adults === "" || b.adults === null ? 2 : Math.max(1, Math.min(40, parseInt(b.adults)));
   if (b.children  !== undefined) row.children   = Math.max(0, Math.min(20, parseInt(b.children)|| 0));
   if (b.phone     !== undefined) row.phone      = String(b.phone  || "").slice(0, 30);
@@ -867,6 +874,7 @@ app.put("/reservations/:id", authMiddleware, async (req, res) => {
   if (b.status    !== undefined) row.status     = ["confirmed","cancelled","pending"].includes(b.status) ? b.status : "confirmed";
   // Funcionário: valor e pagamento são ignorados (a tela dele nem mostra os campos;
   // ignorar em vez de recusar evita apagar o valor quando o formulário vem sem ele).
+  if (reservationInput.isMaintenance(row)) asMaintenance(row);
   if (!isAdmin(req)) for (const k of MONEY_FIELDS) delete row[k];
 
   // Estado anterior para a auditoria (só se ela estiver ativa; nada pessoal é gravado).

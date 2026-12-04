@@ -14,6 +14,10 @@ function getRoomStatus(roomId) {
   // Se tem checkout hoje e ainda não limpou → roxo (limpeza obrigatória antes do próximo check-in)
   if (hasCheckoutToday && !cleanedRooms.has(roomId)) return "cleaning";
 
+  // Manutenção em andamento: quarto fechado, sem check-in de hóspede.
+  if (reservations.some(r => r.roomId===roomId && occupies(r) && isMaintRes(r) && r.checkIn<=t && r.checkOut>t))
+    return "maintenance";
+
   // Quarto limpo (ou sem checkout hoje) — verifica check-in
   if (hasCheckinToday) {
     if (checkedInRooms.has(roomId)) return "occupied"; // check-in confirmado → vermelho
@@ -56,8 +60,9 @@ const STATUS = {
   checkin: {label:"Check-in", color:"#3b82f6", bg:"#0f1e2b", icon:"🔓"},
   checkout:{label:"Check-out",color:"#f59e0b", bg:"#2b1e0a", icon:"🧹"},
   cleaning:{label:"Limpeza",  color:"#a855f7", bg:"#1e0f2b", icon:"🧹"},
+  maintenance:{label:"Manutenção", color:"#d97706", bg:"#1a1f26", icon:"🔧"},
 };
-const SRC_COLOR = {direto:"#8b5cf6",booking:"#0066cc",airbnb:"#ff5a5f"};
+const SRC_COLOR = {direto:"#8b5cf6",booking:"#0066cc",airbnb:"#ff5a5f",manutencao:"#d97706"};
 
 // ─── Render engine ────────────────────────────────────────────────────────────
 function render() {
