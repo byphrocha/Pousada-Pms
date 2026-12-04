@@ -133,6 +133,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// Erro de banco: o detalhe (tabela, coluna, constraint) vai só para o log do
+// servidor, e só o código. A tela recebe uma mensagem genérica.
+function dbFail(req, res, error) {
+  console.error(`[db] ${req.method} ${req.path}: ${(error && error.code) || "sem código"}`);
+  return res.status(500).json({ error: "Erro interno" });
+}
+
 // ── Auth helpers ─────────────────────────────────────────────────────────────
 // PMS-015: o token sozinho não basta. A cada pedido o servidor confere no banco
 // (com cache de 60 s) se o usuário ainda existe, qual é o papel ATUAL dele e se
@@ -307,7 +314,7 @@ app.get("/guests", authMiddleware, async (req, res) => {
     query = query.or(fields.map(f => `${f}.ilike.%${safe}%`).join(","));
   }
   const { data, error } = await query.limit(50);
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json((data || []).map(g => guestForRole(req, g)));
 });
 
@@ -337,7 +344,7 @@ app.post("/guests", authMiddleware, async (req, res) => {
     if (existing) delete g.cpf;
   }
   const { data, error } = await supabase.from("guests").upsert(g).select().single();
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(guestForRole(req, data));
 });
 
@@ -354,7 +361,7 @@ app.put("/guests/:id", authMiddleware, async (req, res) => {
   };
   if (!isAdmin(req) || isMasked(g.cpf)) delete g.cpf;
   const { data, error } = await supabase.from("guests").update(g).eq("id", req.params.id).select().single();
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(guestForRole(req, data));
 });
 
@@ -606,7 +613,7 @@ async function selectAllPages(buildQuery) {
 app.get("/reservations", authMiddleware, async (req, res) => {
   const { data, error } = await selectAllPages(() =>
     supabase.from("reservations").select("*").order("check_in").order("id"));
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   // Bloqueios "Not available" do Airbnb: a tela já os descartava (isAirbnbBlock);
   // filtrar aqui reduz a resposta sem mudar o que é exibido.
   res.json(data.filter(r => !availability.isCalendarBlock(r)).map(r => reservationForRole(req, r)));
@@ -642,7 +649,7 @@ app.post("/reservations", authMiddleware, async (req, res) => {
   const { data, error } = await supabase.from("reservations").insert(row).select().single();
   if (isOverlapError(error))
     return overlapResponse(res, [row.room_id], { checkIn: row.check_in, checkOut: row.check_out }, "POST /reservations");
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   await audit(req, "reserva.criar", "reservation", row.id, row.id, auditLib.snapshot(row));
   // Reserva nova só ganha pagamento se for direta, confirmada e com valor
   // (evita leituras extras em toda criação; o resto é decidido em syncAutoPayment).
@@ -898,7 +905,7 @@ app.put("/reservations/:id", authMiddleware, async (req, res) => {
     const { data: current, error: readErr } = await supabase
       .from("reservations").select("id, room_id, check_in, check_out, status")
       .eq("id", req.params.id).maybeSingle();
-    if (readErr) return res.status(500).json({ error: readErr.message });
+    if (readErr) return dbFail(req, res, readErr);
     if (!current) return res.status(404).json({ error: "Reserva não encontrada" });
     const next = {
       room_id:   row.room_id   ?? String(current.room_id),
@@ -933,7 +940,7 @@ app.put("/reservations/:id", authMiddleware, async (req, res) => {
       ignoreIds: [req.params.id],
     } : null, "PUT /reservations/:id");
   }
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   if (auditOn && before) {
     const changes = auditLib.diff(before, row);
     if (Object.keys(changes).length)
@@ -950,7 +957,7 @@ app.delete("/reservations/:id", authMiddleware, adminOnly, async (req, res) => {
   const { error } = await supabase.from("reservations").delete().eq("id", req.params.id);
   if (error && error.code === "23503")
     return res.status(409).json({ error: "Esta reserva tem pagamentos registrados. Cancele a reserva em vez de apagar." });
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   if (before) await audit(req, "reserva.apagar", "reservation", req.params.id, req.params.id, auditLib.snapshot(before));
   res.json({ ok: true });
 });
@@ -1435,7 +1442,10 @@ app.get("/proxy-ical", authMiddleware, adminOnly, async (req, res) => {
     const text = await fetchUrl(url, 0, ALLOWED_HOSTS);
     res.setHeader("Content-Type", "text/calendar; charset=utf-8");
     res.send(text);
-  } catch(e) { res.status(500).send("Erro: " + e.message); }
+  } catch(e) {
+    console.error(`[proxy-ical] ${e && e.message}`);
+    res.status(502).send("Não foi possível ler o calendário.");
+  }
 });
 
 // ── Limpeza de bloqueios iCal ─────────────────────────────────────────────────
@@ -1561,7 +1571,7 @@ app.delete("/room-states/:roomId/:kind", authMiddleware, roomStateRoute(async (r
 
 app.delete("/guests/:id", authMiddleware, adminOnly, async (req, res) => {
   const { error } = await supabase.from("guests").delete().eq("id", req.params.id);
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json({ ok: true });
 });
 
@@ -1584,7 +1594,7 @@ app.get("/transactions", authMiddleware, adminOnly, async (req, res) => {
   if (safeType)  query = query.eq("type",  safeType);
   if (safeResId) query = query.eq("reservation_id", safeResId);
   const { data, error } = await query.limit(500);
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   // PMS-007: pagamentos recebidos entram como linhas somente leitura (fonte única:
   // a tabela payments). Não entram no filtro por reserva (usado só no ajuste antigo).
   if (safeResId || !(await paymentsEnabled())) return res.json(data || []);
@@ -1628,7 +1638,7 @@ app.post("/transactions", authMiddleware, adminOnly, async (req, res) => {
   };
   if (!t.month) t.month = t.date.slice(0,7);
   const { data, error } = await supabase.from("transactions").insert(t).select().single();
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(data);
 });
 
@@ -1645,13 +1655,13 @@ app.put("/transactions/:id", authMiddleware, adminOnly, async (req, res) => {
   // Remove undefined
   Object.keys(t).forEach(k => t[k] === undefined && delete t[k]);
   const { data, error } = await supabase.from("transactions").update(t).eq("id", req.params.id).select().single();
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(data);
 });
 
 app.delete("/transactions/:id", authMiddleware, adminOnly, async (req, res) => {
   const { error } = await supabase.from("transactions").delete().eq("id", req.params.id);
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json({ ok: true });
 });
 
@@ -1940,7 +1950,7 @@ app.get("/reports/monthly", authMiddleware, adminOnly, async (req, res) => {
 app.get("/prereservations", authMiddleware, adminOnly, async (req, res) => {
   const { data, error } = await supabase
     .from("prereservations").select("*").order("check_in");
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(data || []);
 });
 
@@ -1959,7 +1969,7 @@ app.post("/prereservations", authMiddleware, adminOnly, async (req, res) => {
     updated_at: new Date().toISOString(),
   };
   const { data, error } = await supabase.from("prereservations").insert(row).select().single();
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(data);
 });
 
@@ -1978,13 +1988,13 @@ app.put("/prereservations/:id", authMiddleware, adminOnly, async (req, res) => {
   };
   Object.keys(row).forEach(k => row[k] === undefined && delete row[k]);
   const { data, error } = await supabase.from("prereservations").update(row).eq("id", req.params.id).select().single();
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json(data);
 });
 
 app.delete("/prereservations/:id", authMiddleware, adminOnly, async (req, res) => {
   const { error } = await supabase.from("prereservations").delete().eq("id", req.params.id);
-  if (error) return res.status(500).json({ error: error.message });
+  if (error) return dbFail(req, res, error);
   res.json({ ok: true });
 });
 

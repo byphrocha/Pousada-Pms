@@ -70,7 +70,7 @@ function createFakeSupabase(initial = {}, { delayMs = 0, failSelect = false, max
       }
       let data;
       if (state.op === "select") {
-        if (failSelect && table !== "users") return { data: null, error: { message: "falha simulada" } };
+        if (failSelect && table !== "users") return { data: null, error: typeof failSelect === "object" ? failSelect : { message: "falha simulada" } };
         data = rows().filter(match).map(r => ({ ...r }));
         if (state.range) data = data.slice(state.range[0], Math.min(state.range[1] + 1, state.range[0] + maxRows));
         else data = data.slice(0, maxRows);
