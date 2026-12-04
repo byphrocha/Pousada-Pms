@@ -51,6 +51,11 @@ begin
     raise exception 'estorno sem data foi aceito';
   exception when check_violation then null;
   end;
+  -- 7. Função da auditoria com search_path fixo (aviso 0011 do Supabase)
+  if not exists (select 1 from pg_proc where proname = 'audit_log_somente_acrescimo'
+                 and proconfig @> array['search_path=""']) then
+    raise exception 'audit_log_somente_acrescimo sem search_path fixo';
+  end if;
   insert into public.audit_log (action, entity) values ('teste', 'reservation');
   begin
     delete from public.audit_log;
