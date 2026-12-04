@@ -2364,8 +2364,12 @@ module.exports = {
 if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
   console.log(`✅ PMS Pousada rodando na porta ${PORT}`);
 
-  // ── Auto-sync a cada 15 minutos ──────────────────────────────────────────────
-  const SYNC_INTERVAL = 15 * 60 * 1000; // 15 min
+  // ── Auto-sync ────────────────────────────────────────────────────────────────
+  // 5 min por padrão (04/12/2026: era 15 min; reserva do Airbnb ou do Booking
+  // chega à PMS mais rápido). SYNC_INTERVAL_MIN muda isso, de 2 a 60 min.
+  const SYNC_MINUTES  = syncStatus.syncIntervalMin(process.env.SYNC_INTERVAL_MIN);
+  const SYNC_INTERVAL = SYNC_MINUTES * 60 * 1000;
+  console.log(`🔄 Auto-sync a cada ${SYNC_MINUTES} min`);
   async function autoSync() {
     const now = new Date().toLocaleTimeString("pt-BR");
     console.log(`🔄 [${now}] Auto-sync iniciando...`);
@@ -2378,7 +2382,7 @@ if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
     }
   }
 
-  // Executa imediatamente ao iniciar e depois a cada 15 min
+  // Executa imediatamente ao iniciar e depois no intervalo configurado
   setTimeout(autoSync, 10000); // aguarda 10s para o servidor estabilizar
   setInterval(autoSync, SYNC_INTERVAL);
 });
