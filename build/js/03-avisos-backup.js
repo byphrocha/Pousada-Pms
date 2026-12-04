@@ -105,7 +105,7 @@ function backupCardHtml() {
     <div style="flex:1;min-width:200px">
       <div style="font-size:13px;font-weight:700">💾 Backup do banco</div>
       <div style="font-size:12px;color:${color};margin-top:4px;line-height:1.5">${esc(line)}${late ? " Faça um agora." : ""}</div>
-      <div style="font-size:11px;color:var(--mu);margin-top:4px;line-height:1.5">O arquivo tem dados de hóspedes: guarde fora do celular, em lugar privado. Não envie por WhatsApp nem e-mail.</div>
+      <div style="font-size:11px;color:var(--mu);margin-top:4px;line-height:1.5">O arquivo tem dados de hóspedes, as senhas dos usuários (embaralhadas), os links secretos dos calendários e as chaves dos avisos: guarde fora do celular, em lugar privado. Não envie por WhatsApp nem e-mail.</div>
     </div>
     <button class="btn" id="backup-btn" onclick="downloadBackup()">Baixar backup</button>
   </div>`;

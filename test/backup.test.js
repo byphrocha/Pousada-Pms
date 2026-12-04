@@ -191,3 +191,10 @@ test("tela: backup bom vira arquivo pms-backup-AAAA-MM-DD.json e atualiza a data
   assert.equal(JSON.parse(conteudo).format, "pms-backup");
   assert.equal(fe.run("backupStatus.lastAt"), b.createdAt);
 });
+
+test("tela: o aviso do backup diz que o arquivo também leva senhas, links de calendário e chaves", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "build", "js", "03-avisos-backup.js"), "utf8");
+  assert.match(src, /senhas dos usu[aá]rios/);
+  assert.match(src, /links secretos dos calend[aá]rios/);
+  assert.match(src, /N[aã]o envie por WhatsApp nem e-mail/);
+});
