@@ -4,6 +4,8 @@ process.env.JWT_SECRET = "segredo-so-de-teste";
 process.env.SUPABASE_URL = "http://127.0.0.1:9";
 process.env.SUPABASE_KEY = "chave-falsa";
 process.env.CALENDAR_TOKEN = "token-de-teste-123";
+// Estes testes cobrem o conteúdo do link antigo: ligado de propósito (desligado por padrão desde 03/12/2026).
+process.env.LEGACY_ICAL_FEED = "on";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");

@@ -33,9 +33,12 @@ test("servidor (enforce): reserva por cima de uma pending é aceita", quiet(asyn
 test("feed antigo não bloqueia datas de pending nas OTAs (só confirmadas)", quiet(async () => {
   _setSupabaseForTests(createFakeSupabase({ reservations: [{ ...PEND },
     { id: "c1", room_id: "20", guest_name: "X", check_in: "2099-04-01", check_out: "2099-04-02", status: "confirmed", source: "direto" }] }));
-  const body = await (await fetch(base + "/calendar/20.ics")).text();
-  assert.doesNotMatch(body, /20990310/);
-  assert.match(body, /20990401/);
+  const prev = process.env.LEGACY_ICAL_FEED; process.env.LEGACY_ICAL_FEED = "on"; // link antigo, religado só neste teste
+  try {
+    const body = await (await fetch(base + "/calendar/20.ics")).text();
+    assert.doesNotMatch(body, /20990310/);
+    assert.match(body, /20990401/);
+  } finally { if (prev === undefined) delete process.env.LEGACY_ICAL_FEED; else process.env.LEGACY_ICAL_FEED = prev; }
 }));
 
 test("migration da constraint ignora pending (mesma regra do servidor)", () => {
