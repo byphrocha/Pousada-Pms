@@ -2,6 +2,8 @@ const express  = require("express");
 const crypto   = require("crypto");
 const https    = require("https");
 const dns      = require("dns").promises;
+const { isPrivateIp, createSafeLookup } = require("./lib/rede");
+const safeLookup = createSafeLookup();
 const fs       = require("fs");
 const path     = require("path");
 const bcrypt   = require("bcryptjs");
@@ -453,21 +455,6 @@ function isAllowedHostname(url, allowedHosts) {
   return allowedHosts.some(h => url.hostname === h || url.hostname.endsWith("." + h));
 }
 
-function isPrivateIp(ip) {
-  const h = String(ip || "").toLowerCase();
-  if (!h) return true;
-  if (h === "localhost" || h === "::1" || h === "0.0.0.0") return true;
-  if (/^127\./.test(h)) return true;
-  if (/^10\./.test(h)) return true;
-  if (/^192\.168\./.test(h)) return true;
-  if (/^169\.254\./.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
-  if (/^::ffff:(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[0-1]))\./.test(h)) return true;
-  if (/^fc|^fd/.test(h)) return true; // ULA
-  if (/^fe8|^fe9|^fea|^feb/.test(h)) return true; // link-local IPv6
-  return false;
-}
-
 async function assertPublicDns(hostname) {
   const results = await dns.lookup(hostname, { all: true, verbatim: true });
   if (!results || results.length === 0) throw new Error("Hostname sem resolução DNS");
@@ -504,7 +491,7 @@ async function fetchUrl(url, depth = 0, allowedHosts = null) {
     const lib = https;
     let body = "";
     let size = 0;
-    const req = lib.get(parsed.toString(), { headers: { "User-Agent": "Mozilla/5.0 (PMS-Pousada/1.0)" } }, (res) => {
+    const req = lib.get(parsed.toString(), { headers: { "User-Agent": "Mozilla/5.0 (PMS-Pousada/1.0)" }, lookup: safeLookup }, (res) => {
       if (res.statusCode >= 400) return fail(new Error(`HTTP ${res.statusCode}`));
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         const nextUrl = new URL(res.headers.location, parsed).toString();
