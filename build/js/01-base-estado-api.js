@@ -242,7 +242,7 @@ function showUserMenu() {
       <input type="password" id="cp-cur" placeholder="Senha atual"
         style="width:100%;background:var(--bg0);border:1px solid var(--bd);border-radius:8px;
         padding:10px 12px;color:var(--tx);font-size:13px;margin-bottom:8px;outline:none;box-sizing:border-box">
-      <input type="password" id="cp-new" placeholder="Nova senha"
+      <input type="password" id="cp-new" placeholder="Nova senha (mín. 10 caracteres)"
         style="width:100%;background:var(--bg0);border:1px solid var(--bd);border-radius:8px;
         padding:10px 12px;color:var(--tx);font-size:13px;margin-bottom:8px;outline:none;box-sizing:border-box">
       <input type="password" id="cp-new2" placeholder="Confirmar nova senha"
@@ -264,7 +264,7 @@ async function doChangePassword() {
   const nw2  = document.getElementById("cp-new2")?.value;
   if (!cur || !nw) { alert("Preencha todos os campos"); return; }
   if (nw !== nw2)  { alert("As senhas não coincidem"); return; }
-  if (nw.length < 6) { alert("Senha deve ter ao menos 6 caracteres"); return; }
+  if (nw.length < 10) { alert("Senha deve ter ao menos 10 caracteres"); return; }
   const res = await api("POST", "/change-password", {currentPassword:cur, newPassword:nw});
   if (res.ok) {
     // O servidor derruba as sessões antigas e devolve um token novo para este aparelho.
