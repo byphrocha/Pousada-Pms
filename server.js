@@ -3,6 +3,7 @@ const crypto   = require("crypto");
 const https    = require("https");
 const dns      = require("dns").promises;
 const { isPrivateIp, createSafeLookup } = require("./lib/rede");
+const { clientIp, ipDiagnostico } = require("./lib/ip");
 const safeLookup = createSafeLookup();
 const fs       = require("fs");
 const path     = require("path");
@@ -32,6 +33,9 @@ if (!JWT_SECRET) {
   console.error("❌ FATAL: variável JWT_SECRET não definida. Configure no Render → Environment.");
   process.exit(1);
 }
+// Só aviso (nunca derruba o serviço, nunca imprime o valor).
+if (JWT_SECRET.length < 32)
+  console.warn("⚠️  JWT_SECRET tem menos de 32 caracteres. Troque por um valor aleatório longo no Render → Environment.");
 
 // Supabase
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) {
@@ -209,9 +213,10 @@ setInterval(() => { for (const u of [...loginFailures.keys()]) recentFailures(u)
 
 const DUMMY_HASH = bcrypt.hashSync("senha-que-nao-existe-" + crypto.randomBytes(8).toString("hex"), 10);
 
+let ipDiagAvisos = 0; // só os 5 primeiros logins, para conferir os cabeçalhos do Render
 app.post("/login", async (req, res) => {
-  const rawIp = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
-  const ip = String(rawIp).split(",")[0].trim();
+  const ip = clientIp(req.headers, req.socket.remoteAddress);
+  if (ipDiagAvisos++ < 5) console.log(`[ip] ${ipDiagnostico(req.headers)}`);
   if (!checkLoginRate(ip))
     return res.status(429).json({ error: "Muitas tentativas. Aguarde 15 minutos." });
   const { username, password } = req.body || {};
@@ -1391,7 +1396,7 @@ function inboxMissList(ip) {
 }
 setInterval(() => { for (const ip of [...inboxMisses.keys()]) inboxMissList(ip); }, 30 * 60 * 1000).unref();
 app.post("/push/inbox", async (req, res) => {
-  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const ip = clientIp(req.headers, req.socket.remoteAddress);
   if (inboxMissList(ip).length >= INBOX_MISS_MAX) return res.status(429).json({ messages: [] });
   const miss = () => { inboxMisses.set(ip, [...inboxMissList(ip), Date.now()]); return res.status(404).json({ messages: [] }); };
   const endpoint = req.body && req.body.endpoint;
