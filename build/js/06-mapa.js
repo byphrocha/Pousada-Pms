@@ -17,6 +17,13 @@ function oneStayPerGroup(list) {
   return out;
 }
 const cfToday = pred => reservations.find(r => occupies(r) && isCasaFechadaRes(r) && pred(r, todayStr())) || null;
+// Casa Fechada em andamento: os quartos aparecem ocupados. Exceção no DIA DA CHEGADA:
+// quarto que teve saída hoje e ainda não foi limpo aparece como "Limpeza" (com o botão
+// "✓ Limpo"), porque a CF só pode entrar depois da limpeza.
+function cfRoomStatus(cfAtiva, roomId) {
+  if (!cfAtiva) return getRoomStatus(roomId);
+  return cfAtiva.checkIn === todayStr() && getRoomStatus(roomId) === "cleaning" ? "cleaning" : "occupied";
+}
 function getCasaFechadaToday()    { return cfToday((r, t) => r.checkIn <= t && r.checkOut > t); }
 function getCasaFechadaCheckin()  { return cfToday((r, t) => r.checkIn === t); }
 function getCasaFechadaCheckout() { return cfToday((r, t) => r.checkOut === t); }
@@ -61,23 +68,24 @@ function renderMap() {
 
   // Se há Casa Fechada, todos os quartos são contados como ocupados
   // Quartos físicos ocupados (um quarto com duas linhas conta uma vez).
+  const cfLimpeza = cfAtiva ? ROOMS.filter(r => cfRoomStatus(cfAtiva, r.id) === "cleaning") : [];
   const occupied = cfAtiva
-    ? ROOMS.map(r => ({roomId: r.id}))  // virtual: todos ocupados
+    ? ROOMS.filter(r => !cfLimpeza.includes(r)).map(r => ({roomId: r.id}))  // virtual: todos ocupados, menos os que aguardam limpeza
     : [...new Set(reservations.filter(r=>occupies(r)&&r.checkIn<=t&&r.checkOut>t).map(r=>r.roomId))].map(roomId=>({roomId}));
 
   // Chegadas e saídas: uma por estadia (CF e 11+12 contam uma vez). Pendente fica à parte.
   const checkins  = oneStayPerGroup(reservations.filter(r=>occupies(r)&&r.checkIn===t));
   const checkouts = oneStayPerGroup(reservations.filter(r=>occupies(r)&&r.checkOut===t));
   const toConfirm = oneStayPerGroup(reservations.filter(r=>r.status==="pending"&&r.checkIn===t));
-  const cleaning  = cfAtiva ? [] : ROOMS.filter(r=>getRoomStatus(r.id)==="cleaning");
+  const cleaning  = cfAtiva ? cfLimpeza : ROOMS.filter(r=>getRoomStatus(r.id)==="cleaning");
 
   // KPIs
   let html = `<div class="kpi-grid">`;
   [
-    [cfAtiva ? ROOMS.length : occupied.length, "#ef4444","Ocupados"],
+    [occupied.length, "#ef4444","Ocupados"],
     [checkins.length,  "#3b82f6","Check-ins"],
     [checkouts.length, "#f59e0b","Check-outs"],
-    [cfAtiva ? 0 : cleaning.length, "#a855f7","Em Limpeza"],
+    [cleaning.length, "#a855f7","Em Limpeza"],
     [cfAtiva ? 0 : ROOMS.length - occupied.length - cleaning.length, "#22c55e","Disponíveis"],
   ].forEach(([v,c,l])=>{
     html+=`<div class="kpi" style="--kc:${c}"><div class="val">${v}</div><div class="lbl"><span class="legend-dot" style="background:${c}"></span>${l}</div></div>`;
@@ -111,8 +119,8 @@ function renderMap() {
   ROOMS.forEach(room=>{
     // Quarto 11 → abre o bloco da suíte
     if (room.id==="11") {
-      const st11 = cfAtiva ? "occupied" : getRoomStatus("11");
-      const st12 = cfAtiva ? "occupied" : getRoomStatus("12");
+      const st11 = cfRoomStatus(cfAtiva, "11");
+      const st12 = cfRoomStatus(cfAtiva, "12");
       const res11= cfAtiva ? cfAtiva : getRoomRes("11");
       const res12= cfAtiva ? cfAtiva : getRoomRes("12");
       const suiteOccupied = ["11","12"].every(id=>["occupied","checkin"].includes(getRoomStatus(id)));
@@ -121,8 +129,8 @@ function renderMap() {
       html+=`<div class="suite-group">
         <div class="suite-label">🔗 Suíte 11+12</div>
         <div class="suite-rooms">
-          ${roomCardHtml(ROOMS.find(r=>r.id==="11"), st11, res11, !!cfAtiva)}
-          ${roomCardHtml(ROOMS.find(r=>r.id==="12"), st12, res12, !!cfAtiva)}
+          ${roomCardHtml(ROOMS.find(r=>r.id==="11"), st11, res11, !!cfAtiva && st11 !== "cleaning")}
+          ${roomCardHtml(ROOMS.find(r=>r.id==="12"), st12, res12, !!cfAtiva && st12 !== "cleaning")}
         </div>
         ${bothFree
           ? `<button class="suite-join-btn" onclick="openSuiteModal()">+ Reservar Suíte 11+12 juntos</button>`
@@ -135,10 +143,10 @@ function renderMap() {
     if (room.id==="12") return; // já renderizado dentro da suíte
 
     // Casa Fechada: todos os quartos ocupados
-    const st  = cfAtiva ? "occupied" : getRoomStatus(room.id);
+    const st  = cfRoomStatus(cfAtiva, room.id);
     const s   = STATUS[st];
     const res = cfAtiva ? cfAtiva : getRoomRes(room.id);
-    html+=roomCardHtml(room, st, res, !!cfAtiva);
+    html+=roomCardHtml(room, st, res, !!cfAtiva && st !== "cleaning");
   });
   html+=`</div>`;
 
