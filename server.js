@@ -2198,12 +2198,21 @@ app.get("/calendar-urls", authMiddleware, adminOnly, async (req, res) => {
 });
 
 
-// ── Exportação iCal (para colar no Booking e Airbnb) ─────────────────────────
+// ── Link antigo do calendário (sem chave) ────────────────────────────────────
 // URL: /calendar/QUARTO.ics  ex: /calendar/24.ics  /calendar/all.ics
-// Protegido por token opcional: ?token=ICAL_TOKEN
+// DESLIGADO desde 03/12/2026: nenhuma plataforma o usa (Booking e Airbnb leem
+// /calendar/<token>/<canal>/<produto>.ics) e ele mostrava as datas ocupadas a
+// quem tivesse o endereço. Responde 410 e continua no inventário/log ("legado"),
+// para aparecer se algo ainda tentar usá-lo. Religar sem deploy: variável
+// LEGACY_ICAL_FEED=on no Render.
+// Protegido por token opcional quando religado: ?token=ICAL_TOKEN
 const ICAL_TOKEN = process.env.ICAL_TOKEN || null;
+const legacyFeedOn = () => String(process.env.LEGACY_ICAL_FEED || "").toLowerCase() === "on";
 
 app.get("/calendar/:roomId.ics", trackFeed("legado"), async (req, res) => {
+  if (!legacyFeedOn())
+    return res.status(410).type("text/plain; charset=utf-8")
+      .send("Link desativado. Use o link de \"Para colar no Booking\" ou \"Para colar no Airbnb\" na tela Sincronizar da PMS.");
   if (ICAL_TOKEN && req.query.token !== ICAL_TOKEN)
     return res.status(401).send("Unauthorized");
 

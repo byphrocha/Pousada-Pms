@@ -93,151 +93,43 @@ function copyCalUrl(url) {
 
 // ─── CALENDÁRIOS VIEW ─────────────────────────────────────────────────────────
 function renderCalendarios() {
-  const BASE = window.location.origin;
-  const ROOMS_CAL = [
-    {id:"10", type:"Triplo AC"},
-    {id:"11", type:"Triplo Vent."},
-    {id:"12", type:"Triplo Vent."},
-    {id:"20", type:"Quádruplo AC"},
-    {id:"21", type:"Triplo AC"},
-    {id:"22", type:"Casal+1 AC"},
-    {id:"23", type:"Casal+2 AC"},
-    {id:"24", type:"Duplo AC"},
-    {id:"25", type:"Casal+1 AC"},
-  ];
-
-  const urlFor = (roomId) => `${BASE}/calendar/${roomId}.ics`;
-
-  const copyBtn = (url) =>
-    `<button onclick="navigator.clipboard.writeText('${esc(url)}').then(()=>{this.textContent='✅ Copiado!';setTimeout(()=>this.textContent='📋 Copiar',2000)})"
-      style="font-size:10px;padding:4px 10px;border-radius:6px;border:1px solid var(--bd);
-      background:var(--bg3);color:var(--tx);cursor:pointer;font-family:inherit;
-      white-space:nowrap;flex-shrink:0">📋 Copiar</button>`;
-
-  let html = `
-  <!-- Info -->
-  <div style="background:#0f1e2b;border:1px solid #3b82f644;border-radius:12px;
-    padding:16px 20px;margin-bottom:24px;line-height:1.7;font-size:13px;color:var(--dm)">
-    <b style="color:var(--tx)">Como funciona:</b> Cada quarto tem uma URL iCal única.
-    Você cola essa URL no Booking.com e no Airbnb — quando uma reserva direta for feita
-    no PMS, as plataformas bloqueiam automaticamente aquelas datas, evitando overbooking. <br>
-    <span style="color:var(--mu);font-size:11px">
-      ⚠️ As URLs são públicas por padrão. Para protegê-las com token,
-      adicione a variável <b>ICAL_TOKEN</b> nas variáveis de ambiente do Render.
-    </span>
-  </div>
-
-  <!-- URLs por quarto -->
-  <div style="font-size:13px;color:var(--mu);font-weight:700;margin-bottom:12px">
-    URLs por quarto
-  </div>
-  <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:28px">`;
-
-  for (const r of ROOMS_CAL) {
-    const url = urlFor(r.id);
-    html += `
-    <div style="background:var(--bg2);border:1px solid var(--bd);border-radius:10px;
-      padding:10px 14px;display:flex;align-items:center;gap:12px">
-      <div style="width:34px;height:34px;background:var(--bg0);border-radius:8px;
-        display:flex;align-items:center;justify-content:center;font-weight:800;
-        font-size:14px;color:var(--bl);flex-shrink:0">${r.id}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:11px;color:var(--mu);margin-bottom:3px">${r.type}</div>
-        <div style="font-size:11px;color:var(--dm);overflow:hidden;text-overflow:ellipsis;
-          white-space:nowrap">${esc(url)}</div>
-      </div>
-      ${copyBtn(url)}
-    </div>`;
-  }
-
-  // URL "todos os quartos" — útil para bloquear tudo de uma vez (Casa Fechada)
-  const urlAll = urlFor("all");
-  html += `
-    <div style="background:#0f2b1a;border:1px solid #22c55e44;border-radius:10px;
-      padding:10px 14px;display:flex;align-items:center;gap:12px">
-      <div style="width:34px;height:34px;background:var(--bg0);border-radius:8px;
-        display:flex;align-items:center;justify-content:center;font-weight:800;
-        font-size:12px;color:#22c55e;flex-shrink:0">ALL</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:11px;color:#22c55e;margin-bottom:3px">Todos os quartos (Casa Fechada)</div>
-        <div style="font-size:11px;color:var(--dm);overflow:hidden;text-overflow:ellipsis;
-          white-space:nowrap">${esc(urlAll)}</div>
-      </div>
-      ${copyBtn(urlAll)}
+  // Links que as plataformas importam (um por anúncio, com chave). O link antigo
+  // /calendar/<quarto>.ics foi desligado em 03/12/2026: aparecia aqui e chegou a
+  // ser colado por engano no Booking.
+  return `
+  <div class="card-panel" style="margin-bottom:20px">
+    <div style="font-size:13px;color:var(--dm);line-height:1.7;margin-bottom:12px">
+      <b style="color:var(--tx)">Como funciona:</b> cada anúncio do Booking e do Airbnb importa o link
+      da PMS correspondente. A PMS fecha nele as datas ocupadas pelos <b style="color:var(--tx)">outros</b>
+      canais e pelas reservas diretas. Copie sempre da lista da plataforma certa.
     </div>
+    <div id="cal-urls-section">${renderCalUrls()}</div>
   </div>
 
-  <!-- Passo a passo Booking -->
-  <div style="font-size:13px;color:#0066cc;font-weight:700;margin-bottom:12px">
-    Passo a passo no Booking.com
-  </div>
-  <div style="background:var(--bg2);border:1px solid #0066cc33;border-radius:12px;
-    padding:18px 20px;margin-bottom:20px;font-size:13px;line-height:1.9;color:var(--dm)">
-    <b style="color:var(--tx)">1.</b> Acesse a Extranet do Booking.com →
-      <b style="color:var(--tx)">Calendário</b><br>
-    <b style="color:var(--tx)">2.</b> No canto superior direito clique em
-      <b style="color:var(--tx)">"Sincronizar calendário"</b> ou
-      <b style="color:var(--tx)">"iCal"</b><br>
-    <b style="color:var(--tx)">3.</b> Escolha
-      <b style="color:var(--tx)">"Importar calendário externo"</b><br>
-    <b style="color:var(--tx)">4.</b> Cole a URL do quarto correspondente
-      (ex: quarto 24 → URL do 24)<br>
-    <b style="color:var(--tx)">5.</b> Dê um nome (ex: "PMS - Qto 24") e salve<br>
-    <b style="color:var(--tx)">6.</b> Repita para cada quarto que você anuncia no Booking<br>
-    <div style="background:#1e2d45;border-radius:8px;padding:10px 14px;margin-top:10px;
-      font-size:12px;color:var(--mu)">
-      ⏱️ O Booking atualiza o calendário importado a cada
-      <b style="color:var(--tx)">2 a 4 horas</b>. Uma reserva direta feita no PMS
-      ficará bloqueada no Booking em até 4h.
-    </div>
+  <div style="font-size:13px;color:#0066cc;font-weight:700;margin-bottom:12px">No Booking.com</div>
+  <div class="card-panel" style="margin-bottom:20px;font-size:13px;line-height:1.9;color:var(--dm)">
+    <b style="color:var(--tx)">1.</b> Extranet → <b style="color:var(--tx)">Tarifas e disponibilidade → Sincronizar calendários</b><br>
+    <b style="color:var(--tx)">2.</b> No tipo de quarto certo: <b style="color:var(--tx)">Adicionar ligação ao calendário</b><br>
+    <b style="color:var(--tx)">3.</b> Cole o link de <b style="color:var(--tx)">"Para colar no Booking"</b> daquele quarto; nome: "PMS Pousada"<br>
+    <b style="color:var(--tx)">4.</b> <b style="color:var(--tx)">Próximo passo → Ignorar este passo → Ignorar exportar</b><br>
+    <b style="color:var(--tx)">5.</b> <b style="color:var(--tx)">Atualizar ligação</b> para o Booking ler na hora<br>
+    <div style="margin-top:8px;font-size:12px;color:var(--mu)">O aviso amarelo "Exportação necessária" é normal: a ligação só importa.
+      Não remova as ligações "test": é por elas que a PMS lê o Booking.</div>
   </div>
 
-  <!-- Passo a passo Airbnb -->
-  <div style="font-size:13px;color:#ff5a5f;font-weight:700;margin-bottom:12px">
-    Passo a passo no Airbnb
-  </div>
-  <div style="background:var(--bg2);border:1px solid #ff5a5f33;border-radius:12px;
-    padding:18px 20px;margin-bottom:20px;font-size:13px;line-height:1.9;color:var(--dm)">
-    <b style="color:var(--tx)">1.</b> Acesse o Airbnb →
-      <b style="color:var(--tx)">Anúncios → Selecione o quarto → Calendário</b><br>
-    <b style="color:var(--tx)">2.</b> Clique em
-      <b style="color:var(--tx)">"Disponibilidade"</b> →
-      <b style="color:var(--tx)">"Sincronizar calendários"</b><br>
-    <b style="color:var(--tx)">3.</b> Clique em
-      <b style="color:var(--tx)">"Importar calendário"</b><br>
-    <b style="color:var(--tx)">4.</b> Cole a URL do quarto correspondente<br>
-    <b style="color:var(--tx)">5.</b> Dê um nome (ex: "PMS - Qto 24") e salve<br>
-    <b style="color:var(--tx)">6.</b> Repita para cada anúncio no Airbnb<br>
-    <div style="background:#2b1e0a;border-radius:8px;padding:10px 14px;margin-top:10px;
-      font-size:12px;color:var(--mu)">
-      ⏱️ O Airbnb atualiza o calendário importado a cada
-      <b style="color:var(--tx)">1 a 2 horas</b>. Uma reserva direta feita no PMS
-      ficará bloqueada no Airbnb em até 2h.
-    </div>
+  <div style="font-size:13px;color:#ff5a5f;font-weight:700;margin-bottom:12px">No Airbnb</div>
+  <div class="card-panel" style="margin-bottom:20px;font-size:13px;line-height:1.9;color:var(--dm)">
+    <b style="color:var(--tx)">1.</b> Abra o anúncio → <b style="color:var(--tx)">Disponibilidade → Conectar a outro site</b><br>
+    <b style="color:var(--tx)">2.</b> Ignore a Etapa 1 (a PMS já lê o Airbnb)<br>
+    <b style="color:var(--tx)">3.</b> Etapa 2: cole o link de <b style="color:var(--tx)">"Para colar no Airbnb"</b> daquele anúncio; nome: "PMS Pousada"<br>
+    <b style="color:var(--tx)">4.</b> <b style="color:var(--tx)">Adicionar calendário</b><br>
+    <div style="margin-top:8px;font-size:12px;color:var(--mu)">Confira o anúncio pelo número no endereço da página antes de colar.</div>
   </div>
 
-  <!-- Como funciona no total -->
-  <div style="font-size:13px;color:var(--mu);font-weight:700;margin-bottom:12px">
-    Como o PMS evita overbooking
-  </div>
-  <div style="background:var(--bg2);border:1px solid var(--bd);border-radius:12px;
-    padding:18px 20px;font-size:12px;line-height:2;color:var(--dm)">
-    🔵 <b style="color:var(--tx)">Booking → PMS:</b>
-      iCal do Booking é lido pelo PMS a cada 15min (já configurado na aba Sincronizar)<br>
-    🔴 <b style="color:var(--tx)">Airbnb → PMS:</b>
-      iCal do Airbnb é lido pelo PMS a cada 15min (já configurado na aba Sincronizar)<br>
-    🟣 <b style="color:var(--tx)">PMS → Booking:</b>
-      URL iCal do PMS importada no Booking — bloqueia datas de reservas diretas<br>
-    🟣 <b style="color:var(--tx)">PMS → Airbnb:</b>
-      URL iCal do PMS importada no Airbnb — bloqueia datas de reservas diretas<br>
-    <div style="margin-top:10px;padding:10px 14px;background:var(--bg0);border-radius:8px;
-      color:#22c55e;font-size:12px">
-      ✅ Com tudo configurado: qualquer reserva em qualquer canal bloqueia automaticamente
-      os outros em até 15 minutos (PMS) ou 2-4 horas (plataformas externas).
-    </div>
+  <div class="card-panel" style="font-size:12px;line-height:1.8;color:var(--dm)">
+    ⏱️ Não é tempo real: a PMS lê as plataformas a cada 15 min; Booking e Airbnb leem a PMS a cada
+    algumas horas (ou na hora, pelo botão de atualizar). Venda dupla nessa janela aparece no aviso vermelho e no celular.
   </div>`;
-
-  return html;
 }
 
 
