@@ -1,7 +1,52 @@
-# PMS Pousada
+# Pousada PMS
 
-Sistema de gestão da pousada: reservas (quartos individuais, suíte 11+12 e Casa Fechada),
-hóspedes, limpeza/check-in, financeiro e sincronização de calendários (iCal) com Airbnb e Booking.
+Sistema de gestão (PMS) que **criei e opero em produção** numa pousada de 9 quartos em Londrina/PR.
+Substituiu planilha e conferência manual: reúne reservas do Airbnb, do Booking e diretas num só
+calendário, evita overbooking e controla limpeza, hóspedes e financeiro, pelo computador ou celular.
+
+![Node.js](https://img.shields.io/badge/Node.js-18%E2%80%9326-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase%20%2B%20RLS-4169E1?logo=postgresql&logoColor=white)
+![Testes](https://github.com/byphrocha/Pousada-Pms/actions/workflows/testes.yml/badge.svg)
+
+> Uso real, não projeto de curso: em 23/11/2026 o banco de produção tinha 2.340 reservas
+> (ver `db/BACKUP_E_RESTAURACAO_2026-11-23.md`).
+
+<!--
+## Telas
+Prints com dados FICTÍCIOS (staging anonimizado). Nunca nome, CPF ou telefone real.
+Salve em docs/prints/ e tire este bloco do comentário.
+
+| Mapa de ocupação | Nova reserva | Celular |
+|---|---|---|
+| ![Mapa](docs/prints/mapa.png) | ![Reserva](docs/prints/reserva.png) | ![Celular](docs/prints/celular.png) |
+-->
+
+## O que resolve
+
+- **Sincronização iCal com Airbnb e Booking** a cada 5 min, nos dois sentidos: importa reservas e
+  exporta a disponibilidade, inclusive produtos compostos (suíte 11+12 e Casa Fechada, que ocupa os 9 quartos).
+- **Anti-overbooking em duas camadas:** regra de disponibilidade testada em `lib/availability.js` e
+  constraint de exclusão no Postgres (sobreposição recusada pelo próprio banco).
+- **Aviso no celular (Web Push)** quando um calendário traz conflito ou para de sincronizar.
+- **Operação do dia:** mapa de quartos, limpeza, check-in/out, hóspedes, pré-reservas, pagamentos e relatórios.
+- **Backup pela própria interface** e restauração ensaiada no CI.
+
+## Engenharia
+
+- **API:** Node.js + Express, 55 rotas, autenticação JWT e senhas com bcrypt.
+- **Banco:** PostgreSQL (Supabase) com RLS em todas as tabelas, migrations versionadas com `.down.sql`
+  e trilha de auditoria só por inclusão.
+- **Testes:** 542 testes automatizados (`node:test`), sem rede nem banco real.
+- **CI (GitHub Actions):** testes em Node 18, 20, 22, 24 e 26 a cada PR; ensaio de migrations e
+  rollback em Postgres 17.
+- **Segurança:** CSP, HSTS, limite de tentativas por IP, proteção contra SSRF/DNS rebinding no
+  leitor de calendários e erros de banco que não vazam para a tela.
+- **Front-end:** HTML/CSS/JS sem framework, instalável como app (PWA).
+
+## Próximos passos
+
+- Dividir `server.js` em módulos por domínio (reservas, sincronização, financeiro).
 
 ## Estrutura
 
