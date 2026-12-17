@@ -12,15 +12,15 @@ calendário, evita overbooking e controla limpeza, hóspedes e financeiro, pelo 
 > Uso real, não projeto de curso: em 23/11/2026 o banco de produção tinha 2.340 reservas
 > (ver `db/BACKUP_E_RESTAURACAO_2026-11-23.md`).
 
-<!--
 ## Telas
-Prints com dados FICTÍCIOS (staging anonimizado). Nunca nome, CPF ou telefone real.
-Salve em docs/prints/ e tire este bloco do comentário.
 
-| Mapa de ocupação | Nova reserva | Celular |
-|---|---|---|
-| ![Mapa](docs/prints/mapa.png) | ![Reserva](docs/prints/reserva.png) | ![Celular](docs/prints/celular.png) |
--->
+<sub>Prints de uma instância local com banco simulado e hóspedes fictícios.</sub>
+
+| Mapa de quartos | Calendário de ocupação |
+|---|---|
+| ![Mapa de quartos](docs/prints/mapa.png) | ![Calendário de ocupação](docs/prints/calendario.png) |
+
+<img src="docs/prints/celular.png" alt="PMS no celular" width="300">
 
 ## O que resolve
 
